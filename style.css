@@ -355,6 +355,41 @@ body {
   }
 }
 
+@media (max-width: 520px) {
+  .app-shell {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .brand h1 {
+    font-size: 1.1rem;
+  }
+
+  .stats {
+    gap: 6px;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .stat-box {
+    min-width: 0;
+    flex: 1;
+    padding: 4px 6px;
+  }
+
+  .stat-value {
+    font-size: 0.9rem;
+  }
+
+  .stage {
+    width: min(100%, calc(100vh - 220px));
+  }
+
+  .overlay-card {
+    padding: 16px;
+  }
+}
+
 kbd {
   background: #0d1b38;
   border: 1px solid rgba(168, 85, 247, 0.65);
