@@ -295,29 +295,36 @@
 
   function startSector(level) {
     state.level = level;
-    state.cols = Math.min(11 + level * 2, 25);
+    const isTutorial = level === 1;
+    state.cols = isTutorial ? 9 : Math.min(11 + level * 2, 25);
     state.rows = state.cols;
     state.grid = generateMaze(state.cols, state.rows);
     state.player = { x: 0, y: 0 };
     state.renderPos = { x: 0, y: 0 };
     state.exit = { x: state.cols - 1, y: state.rows - 1 };
-    const nodeCount = Math.min(3 + level, 10);
+
+    const nodeCount = isTutorial ? 3 : Math.min(3 + level, 10);
     state.nodes = placeDataNodes(state.cols, state.rows, nodeCount);
-    const obstacleCount = Math.min(2 + level * 2, 12);
+
+    const obstacleCount = isTutorial ? 2 : Math.min(2 + level * 2, 12);
     state.obstacles = placeObstacles(state.grid, state.cols, state.rows, state.nodes, obstacleCount);
-    const botCount = Math.min(1 + level, 5);
+
+    const botCount = isTutorial ? 1 : Math.min(1 + level, 5);
     state.bots = placeBots(state.grid, state.cols, state.rows, state.obstacles, botCount);
+
     state.collectedNodes = 0;
-    state.remainingSeconds = Math.max(45, 50 + level * 15);
+    state.remainingSeconds = isTutorial ? 90 : Math.max(45, 50 + level * 15);
     state.running = true;
 
     overlay.classList.add("hidden");
     stageEl.classList.remove("warning", "alert");
-    statusText.textContent = "STEALTH ACTIVE";
+    statusText.textContent = isTutorial
+      ? "TUTORIAL: MOVE (WASD/ARROWS), AVOID BOT, COLLECT 3 NODES"
+      : "STEALTH ACTIVE";
     updateHUD();
     startTimer();
     if (state.botTimerId) clearInterval(state.botTimerId);
-    state.botTimerId = setInterval(moveBots, 550);
+    state.botTimerId = setInterval(moveBots, isTutorial ? 750 : 550);
     draw();
   }
 
