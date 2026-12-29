@@ -43,7 +43,7 @@
     collectedNodes: 0,
     score: 0,
     running: false,
-    elapsedSeconds: 0,
+    remainingSeconds: 60,
     timerId: null,
     botTimerId: null,
   };
@@ -308,7 +308,7 @@
     const botCount = Math.min(1 + level, 5);
     state.bots = placeBots(state.grid, state.cols, state.rows, state.obstacles, botCount);
     state.collectedNodes = 0;
-    state.elapsedSeconds = 0;
+    state.remainingSeconds = Math.max(45, 50 + level * 15);
     state.running = true;
 
     overlay.classList.add("hidden");
@@ -325,8 +325,19 @@
     if (state.timerId) clearInterval(state.timerId);
     state.timerId = setInterval(() => {
       if (!state.running) return;
-      state.elapsedSeconds++;
+      state.remainingSeconds--;
       updateHUD();
+      if (state.remainingSeconds <= 0) {
+        state.running = false;
+        clearInterval(state.timerId);
+        clearInterval(state.botTimerId);
+        stageEl.classList.remove("warning");
+        stageEl.classList.add("alert");
+        statusText.textContent = "TRACE COMPLETE";
+        document.getElementById("alert-subtitle").textContent =
+          "Countdown expired. Security trace locked down the sector.";
+        showView(alertView);
+      }
     }, 1000);
   }
 
@@ -340,7 +351,7 @@
     levelDisplay.textContent = String(state.level).padStart(2, "0");
     nodesDisplay.textContent = `${state.collectedNodes} / ${state.nodes.length}`;
     scoreDisplay.textContent = String(state.score).padStart(4, "0");
-    timeDisplay.textContent = formatTime(state.elapsedSeconds);
+    timeDisplay.textContent = formatTime(Math.max(0, state.remainingSeconds));
   }
 
   function isBlocked(x, y, dx, dy) {
@@ -412,7 +423,7 @@
       updateHUD();
       statusText.textContent = "SECTOR CLEARED";
       winTitle.textContent = `SECTOR ${String(state.level).padStart(2, "0")} CLEARED`;
-      winSubtitle.textContent = `Time: ${formatTime(state.elapsedSeconds)} | Score: ${state.score}. Ready for the next sector?`;
+      winSubtitle.textContent = `Time Left: ${formatTime(state.remainingSeconds)} | Score: ${state.score}. Ready for the next sector?`;
       showView(winView);
     }
   }
