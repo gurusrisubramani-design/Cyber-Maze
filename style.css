@@ -331,6 +331,30 @@ body {
   }
 }
 
+.stage.warning {
+  border-color: #ff9f1c;
+  box-shadow:
+    0 0 22px rgba(255, 159, 28, 0.55),
+    inset 0 0 24px rgba(255, 159, 28, 0.2);
+  animation: warningPulse 0.7s ease-in-out infinite alternate;
+}
+
+.stage.alert {
+  border-color: #ff2a00;
+  box-shadow:
+    0 0 30px rgba(255, 42, 0, 0.8),
+    inset 0 0 30px rgba(255, 42, 0, 0.35);
+}
+
+@keyframes warningPulse {
+  from {
+    box-shadow: 0 0 14px rgba(255, 159, 28, 0.35), inset 0 0 16px rgba(255, 159, 28, 0.15);
+  }
+  to {
+    box-shadow: 0 0 28px rgba(255, 159, 28, 0.75), inset 0 0 26px rgba(255, 159, 28, 0.3);
+  }
+}
+
 kbd {
   background: #0d1b38;
   border: 1px solid rgba(168, 85, 247, 0.65);

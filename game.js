@@ -23,6 +23,7 @@
   const alertMenuBtn = document.getElementById("alert-menu-btn");
   const menuBtn = document.getElementById("menu-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const stageEl = document.querySelector(".stage");
   const levelChips = document.querySelectorAll(".level-chip");
 
   let selectedLevel = 1;
@@ -262,16 +263,31 @@
 
   function checkBotDetection() {
     if (!state.running) return;
+    let inWarningZone = false;
+
     for (const bot of state.bots) {
       const dist = Math.hypot(state.player.x - bot.x, state.player.y - bot.y);
       if (dist <= bot.range) {
         state.running = false;
         clearInterval(state.timerId);
         clearInterval(state.botTimerId);
-        statusText.textContent = "DETECTED";
+        stageEl.classList.remove("warning");
+        stageEl.classList.add("alert");
+        statusText.textContent = "INTRUSION DETECTED";
         showView(alertView);
         return;
       }
+      if (dist <= bot.range + 1.35) {
+        inWarningZone = true;
+      }
+    }
+
+    if (inWarningZone) {
+      stageEl.classList.add("warning");
+      statusText.textContent = "WARNING: SCANNER NEAR";
+    } else {
+      stageEl.classList.remove("warning");
+      statusText.textContent = "STEALTH ACTIVE";
     }
   }
 
@@ -294,7 +310,8 @@
     state.running = true;
 
     overlay.classList.add("hidden");
-    statusText.textContent = "ACTIVE";
+    stageEl.classList.remove("warning", "alert");
+    statusText.textContent = "STEALTH ACTIVE";
     updateHUD();
     startTimer();
     if (state.botTimerId) clearInterval(state.botTimerId);
@@ -516,24 +533,42 @@
       ctx.shadowBlur = 0;
     }
 
-    // Enemy scanning bots (red/orange) with detection range
+    // Enemy scanning bots (red/orange) with animated detection zones
+    const scanPulse = 0.88 + Math.sin(performance.now() * 0.006) * 0.12;
     for (const bot of state.bots) {
       const bx = (bot.renderX + 0.5) * cellSize;
       const by = (bot.renderY + 0.5) * cellSize;
+      const dist = Math.hypot(state.player.x - bot.x, state.player.y - bot.y);
+      const isWarning = state.running && dist <= bot.range + 1.35;
 
-      // Detection range aura
-      ctx.fillStyle = "rgba(255, 69, 0, 0.14)";
-      ctx.strokeStyle = "rgba(255, 107, 0, 0.45)";
+      // Outer warning zone ring
+      ctx.strokeStyle = isWarning
+        ? "rgba(255, 159, 28, 0.55)"
+        : "rgba(255, 107, 0, 0.2)";
       ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(bx, by, bot.range * cellSize, 0, Math.PI * 2);
+      ctx.arc(bx, by, (bot.range + 1.2) * cellSize, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Inner detection zone aura
+      ctx.fillStyle = isWarning
+        ? "rgba(255, 42, 0, 0.24)"
+        : "rgba(255, 69, 0, 0.14)";
+      ctx.strokeStyle = isWarning
+        ? "rgba(255, 42, 0, 0.75)"
+        : "rgba(255, 107, 0, 0.45)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(bx, by, bot.range * cellSize * scanPulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Bot body
-      ctx.fillStyle = "#ff4500";
+      ctx.fillStyle = isWarning ? "#ff2a00" : "#ff4500";
       ctx.shadowColor = "#ff2a00";
-      ctx.shadowBlur = 10;
+      ctx.shadowBlur = isWarning ? 14 : 10;
       ctx.beginPath();
       ctx.arc(bx, by, cellSize * 0.24, 0, Math.PI * 2);
       ctx.fill();
