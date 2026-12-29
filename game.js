@@ -40,6 +40,8 @@
     nodes: [],
     obstacles: [],
     bots: [],
+    timedBarriers: [],
+    lasers: [],
     collectedNodes: 0,
     score: 0,
     running: false,
@@ -293,6 +295,48 @@
     }
   }
 
+  function placeTimedBarriers(grid, cols, rows, nodes, obstacles, count) {
+    const barriers = [];
+    const reserved = new Set(["0,0", `${cols - 1},${rows - 1}`]);
+    nodes.forEach((n) => reserved.add(`${n.x},${n.y}`));
+    obstacles.forEach((o) => reserved.add(`${o.x},${o.y}`));
+
+    let attempts = 0;
+    while (barriers.length < count && attempts < 150) {
+      attempts++;
+      const x = Math.floor(Math.random() * cols);
+      const y = Math.floor(Math.random() * rows);
+      const key = `${x},${y}`;
+      if (reserved.has(key) || barriers.some((b) => b.x === x && b.y === y)) continue;
+      barriers.push({ x, y, active: Math.random() < 0.5 });
+    }
+    return barriers;
+  }
+
+  function placeLasers(cols, rows, nodes, obstacles, count) {
+    const lasers = [];
+    const reserved = new Set(["0,0", `${cols - 1},${rows - 1}`]);
+    nodes.forEach((n) => reserved.add(`${n.x},${n.y}`));
+    obstacles.forEach((o) => reserved.add(`${o.x},${o.y}`));
+
+    let attempts = 0;
+    while (lasers.length < count && attempts < 150) {
+      attempts++;
+      const x = Math.floor(Math.random() * cols);
+      const y = Math.floor(Math.random() * rows);
+      if (x + y < 4) continue;
+      const key = `${x},${y}`;
+      if (reserved.has(key) || lasers.some((l) => l.x === x && l.y === y)) continue;
+      lasers.push({
+        x,
+        y,
+        angle: Math.random() * Math.PI * 2,
+        speed: (Math.random() < 0.5 ? 1 : -1) * (0.025 + Math.random() * 0.02),
+      });
+    }
+    return lasers;
+  }
+
   function startSector(level) {
     state.level = level;
     const isTutorial = level === 1;
@@ -311,6 +355,13 @@
 
     const botCount = isTutorial ? 1 : Math.min(1 + level, 5);
     state.bots = placeBots(state.grid, state.cols, state.rows, state.obstacles, botCount);
+
+    state.timedBarriers = isTutorial
+      ? []
+      : placeTimedBarriers(state.grid, state.cols, state.rows, state.nodes, state.obstacles, Math.min(2 + level, 8));
+    state.lasers = isTutorial
+      ? []
+      : placeLasers(state.cols, state.rows, state.nodes, state.obstacles, Math.min(level, 4));
 
     state.collectedNodes = 0;
     state.remainingSeconds = isTutorial ? 90 : Math.max(45, 50 + level * 15);
@@ -368,6 +419,7 @@
 
     if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) return true;
     if (state.obstacles.some((o) => o.x === nx && o.y === ny)) return true;
+    if (state.timedBarriers.some((b) => b.active && b.x === nx && b.y === ny)) return true;
 
     const cell = state.grid[y][x];
     if (dx === 1 && cell.walls.right) return true;
@@ -561,6 +613,51 @@
       ctx.shadowBlur = 0;
     }
 
+    // Timed security barriers
+    for (const barrier of state.timedBarriers) {
+      const bx = barrier.x * cellSize + cellSize * 0.14;
+      const by = barrier.y * cellSize + cellSize * 0.14;
+      const bSize = cellSize * 0.72;
+      if (barrier.active) {
+        ctx.fillStyle = "rgba(255, 159, 28, 0.28)";
+        ctx.strokeStyle = "#ff9f1c";
+        ctx.lineWidth = Math.max(1.5, cellSize * 0.06);
+        ctx.fillRect(bx, by, bSize, bSize);
+        ctx.strokeRect(bx, by, bSize, bSize);
+      } else {
+        ctx.strokeStyle = "rgba(255, 159, 28, 0.25)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(bx, by, bSize, bSize);
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Rotating laser scanners
+    for (const laser of state.lasers) {
+      const lx = (laser.x + 0.5) * cellSize;
+      const ly = (laser.y + 0.5) * cellSize;
+      const beamLen = cellSize * 1.15;
+
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(laser.angle);
+      ctx.strokeStyle = "#ff2a85";
+      ctx.lineWidth = Math.max(2, cellSize * 0.06);
+      ctx.shadowColor = "#ff2a85";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(-beamLen, 0);
+      ctx.lineTo(beamLen, 0);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = "#ff2a85";
+      ctx.beginPath();
+      ctx.arc(lx, ly, cellSize * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Enemy scanning bots (red/orange) with animated detection zones
     const scanPulse = 0.88 + Math.sin(performance.now() * 0.006) * 0.12;
     for (const bot of state.bots) {
@@ -741,9 +838,23 @@
       bot.renderY += (bot.y - bot.renderY) * 0.2;
     }
 
+    for (const laser of state.lasers) {
+      laser.angle += laser.speed;
+    }
+
     draw();
     requestAnimationFrame(animate);
   }
+
+  // Toggle timed security barriers every 2.2 seconds
+  setInterval(() => {
+    if (!state.running) return;
+    for (const barrier of state.timedBarriers) {
+      // Do not lock a barrier directly on top of the player
+      if (barrier.x === state.player.x && barrier.y === state.player.y) continue;
+      barrier.active = !barrier.active;
+    }
+  }, 2200);
 
   window.addEventListener("resize", resizeCanvas);
 
