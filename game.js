@@ -223,6 +223,7 @@
       if (blocked.has(`${x},${y}`)) continue;
       if (bots.some((b) => b.x === x && b.y === y)) continue;
 
+      const patterns = ["corridor", "roam", "hunter"];
       bots.push({
         x,
         y,
@@ -230,6 +231,9 @@
         renderY: y,
         lastX: x,
         lastY: y,
+        facing: 0,
+        pattern: patterns[bots.length % patterns.length],
+        alerted: false,
         range: state.level === 1 ? 1.6 : 1.85,
       });
     }
@@ -249,13 +253,33 @@
       const validMoves = dirs.filter((d) => !isBlocked(bot.x, bot.y, d.dx, d.dy));
       if (validMoves.length === 0) continue;
 
-      // Prefer continuing forward rather than immediately reversing
-      const forwardMoves = validMoves.filter(
-        (d) => bot.x + d.dx !== bot.lastX || bot.y + d.dy !== bot.lastY
-      );
-      const pool = forwardMoves.length > 0 ? forwardMoves : validMoves;
-      const choice = pool[Math.floor(Math.random() * pool.length)];
+      const distToPlayer = Math.hypot(state.player.x - bot.x, state.player.y - bot.y);
+      bot.alerted = distToPlayer <= bot.range + 1.5;
 
+      let choice;
+      if (bot.alerted || bot.pattern === "hunter") {
+        // Respond to player proximity by steering toward player's general direction
+        validMoves.sort((a, b) => {
+          const da = Math.hypot(bot.x + a.dx - state.player.x, bot.y + a.dy - state.player.y);
+          const db = Math.hypot(bot.x + b.dx - state.player.x, bot.y + b.dy - state.player.y);
+          return da - db;
+        });
+        choice = validMoves[0];
+      } else if (bot.pattern === "corridor") {
+        const forwardMoves = validMoves.filter(
+          (d) => bot.x + d.dx !== bot.lastX || bot.y + d.dy !== bot.lastY
+        );
+        const pool = forwardMoves.length > 0 ? forwardMoves : validMoves;
+        choice = pool[0];
+      } else {
+        const forwardMoves = validMoves.filter(
+          (d) => bot.x + d.dx !== bot.lastX || bot.y + d.dy !== bot.lastY
+        );
+        const pool = forwardMoves.length > 0 ? forwardMoves : validMoves;
+        choice = pool[Math.floor(Math.random() * pool.length)];
+      }
+
+      bot.facing = Math.atan2(choice.dy, choice.dx);
       bot.lastX = bot.x;
       bot.lastY = bot.y;
       bot.x += choice.dx;
@@ -689,6 +713,23 @@
       ctx.arc(bx, by, bot.range * cellSize * scanPulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
+      // Directional scanning cone
+      const coneSpread = bot.alerted ? 0.65 : 0.45;
+      ctx.fillStyle = bot.alerted
+        ? "rgba(255, 42, 0, 0.35)"
+        : "rgba(255, 159, 28, 0.22)";
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.arc(
+        bx,
+        by,
+        (bot.range + 0.5) * cellSize,
+        bot.facing - coneSpread,
+        bot.facing + coneSpread
+      );
+      ctx.closePath();
+      ctx.fill();
 
       // Bot body
       ctx.fillStyle = isWarning ? "#ff2a00" : "#ff4500";
