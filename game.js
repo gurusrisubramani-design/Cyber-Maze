@@ -228,7 +228,7 @@
         renderY: y,
         lastX: x,
         lastY: y,
-        range: 1.6,
+        range: state.level === 1 ? 1.6 : 1.85,
       });
     }
     return bots;
@@ -324,7 +324,8 @@
     updateHUD();
     startTimer();
     if (state.botTimerId) clearInterval(state.botTimerId);
-    state.botTimerId = setInterval(moveBots, isTutorial ? 750 : 550);
+    const botInterval = isTutorial ? 750 : Math.max(380, 560 - level * 40);
+    state.botTimerId = setInterval(moveBots, botInterval);
     draw();
   }
 
