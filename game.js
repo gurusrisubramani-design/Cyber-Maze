@@ -426,11 +426,13 @@
       state.running = false;
       clearInterval(state.timerId);
       clearInterval(state.botTimerId);
+      const totalAllowed = state.level === 1 ? 90 : Math.max(45, 50 + state.level * 15);
+      const completionTime = Math.max(0, totalAllowed - state.remainingSeconds);
       state.score += 250 * state.level;
       updateHUD();
       statusText.textContent = "SECTOR CLEARED";
       winTitle.textContent = `SECTOR ${String(state.level).padStart(2, "0")} CLEARED`;
-      winSubtitle.textContent = `Time Left: ${formatTime(state.remainingSeconds)} | Score: ${state.score}. Ready for the next sector?`;
+      winSubtitle.textContent = `Completion Time: ${formatTime(completionTime)} | Score: ${state.score}`;
       showView(winView);
     }
   }
