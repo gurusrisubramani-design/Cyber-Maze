@@ -173,15 +173,21 @@
     if (!state.running) return;
 
     const { x, y } = state.player;
-    const cell = state.grid[y][x];
+    const nx = x + dx;
+    const ny = y + dy;
 
+    // Enforce outer maze boundaries
+    if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) return;
+
+    const cell = state.grid[y][x];
+    // Enforce wall collision boundaries
     if (dx === 1 && cell.walls.right) return;
     if (dx === -1 && cell.walls.left) return;
     if (dy === 1 && cell.walls.bottom) return;
     if (dy === -1 && cell.walls.top) return;
 
-    state.player.x += dx;
-    state.player.y += dy;
+    state.player.x = nx;
+    state.player.y = ny;
 
     checkNodeCollection();
     checkExit();
@@ -281,6 +287,23 @@
 
     ctx.shadowBlur = 0;
 
+    // Entrance marker at (0, 0)
+    const inX = 0.5 * cellSize;
+    const inY = 0.5 * cellSize;
+    ctx.strokeStyle = "rgba(27, 110, 243, 0.85)";
+    ctx.lineWidth = Math.max(1.5, cellSize * 0.06);
+    ctx.strokeRect(
+      cellSize * 0.16,
+      cellSize * 0.16,
+      cellSize * 0.68,
+      cellSize * 0.68
+    );
+    ctx.fillStyle = "rgba(0, 240, 255, 0.7)";
+    ctx.font = `bold ${Math.max(8, Math.floor(cellSize * 0.22))}px monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("IN", inX, inY);
+
     // Exit portal (locked: purple, unlocked: glowing cyan)
     const exitUnlocked = state.collectedNodes === state.nodes.length;
     const ex = (state.exit.x + 0.5) * cellSize;
@@ -375,8 +398,21 @@
     startSector(state.level);
   });
 
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const side = Math.max(240, Math.floor(Math.min(rect.width, rect.height)));
+    if (canvas.width !== side || canvas.height !== side) {
+      canvas.width = side;
+      canvas.height = side;
+      draw();
+    }
+  }
+
+  window.addEventListener("resize", resizeCanvas);
+
   // Initial render
   state.grid = generateMaze(state.cols, state.rows);
   state.exit = { x: state.cols - 1, y: state.rows - 1 };
+  resizeCanvas();
   draw();
 })();
