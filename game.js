@@ -1,0 +1,307 @@
+(() => {
+  const canvas = document.getElementById("maze-canvas");
+  const ctx = canvas.getContext("2d");
+
+  const levelDisplay = document.getElementById("level-display");
+  const nodesDisplay = document.getElementById("nodes-display");
+  const timeDisplay = document.getElementById("time-display");
+  const statusText = document.getElementById("status-text");
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlay-title");
+  const overlaySubtitle = document.getElementById("overlay-subtitle");
+  const startBtn = document.getElementById("start-btn");
+  const restartBtn = document.getElementById("restart-btn");
+
+  const state = {
+    level: 1,
+    cols: 13,
+    rows: 13,
+    grid: [],
+    player: { x: 0, y: 0 },
+    exit: { x: 0, y: 0 },
+    nodes: [],
+    collectedNodes: 0,
+    running: false,
+    elapsedSeconds: 0,
+    timerId: null,
+  };
+
+  function createCell(x, y) {
+    return {
+      x,
+      y,
+      visited: false,
+      walls: { top: true, right: true, bottom: true, left: true },
+    };
+  }
+
+  function generateMaze(cols, rows) {
+    const grid = [];
+    for (let y = 0; y < rows; y++) {
+      const row = [];
+      for (let x = 0; x < cols; x++) {
+        row.push(createCell(x, y));
+      }
+      grid.push(row);
+    }
+
+    const stack = [];
+    const start = grid[0][0];
+    start.visited = true;
+    stack.push(start);
+
+    while (stack.length > 0) {
+      const current = stack[stack.length - 1];
+      const neighbors = getUnvisitedNeighbors(current, grid, cols, rows);
+
+      if (neighbors.length === 0) {
+        stack.pop();
+      } else {
+        const next = neighbors[Math.floor(Math.random() * neighbors.length)];
+        removeWalls(current, next);
+        next.visited = true;
+        stack.push(next);
+      }
+    }
+
+    return grid;
+  }
+
+  function getUnvisitedNeighbors(cell, grid, cols, rows) {
+    const neighbors = [];
+    const { x, y } = cell;
+
+    if (y > 0 && !grid[y - 1][x].visited) neighbors.push(grid[y - 1][x]);
+    if (x < cols - 1 && !grid[y][x + 1].visited) neighbors.push(grid[y][x + 1]);
+    if (y < rows - 1 && !grid[y + 1][x].visited) neighbors.push(grid[y + 1][x]);
+    if (x > 0 && !grid[y][x - 1].visited) neighbors.push(grid[y][x - 1]);
+
+    return neighbors;
+  }
+
+  function removeWalls(a, b) {
+    const dx = a.x - b.x;
+    const dy = a.y - b.y;
+
+    if (dx === 1) {
+      a.walls.left = false;
+      b.walls.right = false;
+    } else if (dx === -1) {
+      a.walls.right = false;
+      b.walls.left = false;
+    }
+
+    if (dy === 1) {
+      a.walls.top = false;
+      b.walls.bottom = false;
+    } else if (dy === -1) {
+      a.walls.bottom = false;
+      b.walls.top = false;
+    }
+  }
+
+  function placeDataNodes(cols, rows, count) {
+    const nodes = [];
+    const occupied = new Set(["0,0", `${cols - 1},${rows - 1}`]);
+
+    while (nodes.length < count) {
+      const x = Math.floor(Math.random() * cols);
+      const y = Math.floor(Math.random() * rows);
+      const key = `${x},${y}`;
+      if (!occupied.has(key)) {
+        occupied.add(key);
+        nodes.push({ x, y, collected: false });
+      }
+    }
+    return nodes;
+  }
+
+  function startSector(level) {
+    state.level = level;
+    state.cols = Math.min(11 + level * 2, 25);
+    state.rows = state.cols;
+    state.grid = generateMaze(state.cols, state.rows);
+    state.player = { x: 0, y: 0 };
+    state.exit = { x: state.cols - 1, y: state.rows - 1 };
+    const nodeCount = Math.min(3 + level, 10);
+    state.nodes = placeDataNodes(state.cols, state.rows, nodeCount);
+    state.collectedNodes = 0;
+    state.elapsedSeconds = 0;
+    state.running = true;
+
+    overlay.classList.add("hidden");
+    statusText.textContent = "ACTIVE";
+    updateHUD();
+    startTimer();
+    draw();
+  }
+
+  function startTimer() {
+    if (state.timerId) clearInterval(state.timerId);
+    state.timerId = setInterval(() => {
+      if (!state.running) return;
+      state.elapsedSeconds++;
+      updateHUD();
+    }, 1000);
+  }
+
+  function formatTime(totalSeconds) {
+    const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+    const secs = String(totalSeconds % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+  }
+
+  function updateHUD() {
+    levelDisplay.textContent = String(state.level).padStart(2, "0");
+    nodesDisplay.textContent = `${state.collectedNodes} / ${state.nodes.length}`;
+    timeDisplay.textContent = formatTime(state.elapsedSeconds);
+  }
+
+  function tryMove(dx, dy) {
+    if (!state.running) return;
+
+    const { x, y } = state.player;
+    const cell = state.grid[y][x];
+
+    if (dx === 1 && cell.walls.right) return;
+    if (dx === -1 && cell.walls.left) return;
+    if (dy === 1 && cell.walls.bottom) return;
+    if (dy === -1 && cell.walls.top) return;
+
+    state.player.x += dx;
+    state.player.y += dy;
+
+    checkNodeCollection();
+    checkExit();
+    draw();
+  }
+
+  function checkNodeCollection() {
+    for (const node of state.nodes) {
+      if (!node.collected && node.x === state.player.x && node.y === state.player.y) {
+        node.collected = true;
+        state.collectedNodes++;
+        updateHUD();
+      }
+    }
+  }
+
+  function checkExit() {
+    const allCollected = state.collectedNodes === state.nodes.length;
+    if (
+      allCollected &&
+      state.player.x === state.exit.x &&
+      state.player.y === state.exit.y
+    ) {
+      state.running = false;
+      clearInterval(state.timerId);
+      statusText.textContent = "SECTOR CLEARED";
+      overlayTitle.textContent = `SECTOR ${String(state.level).padStart(2, "0")} CLEARED`;
+      overlaySubtitle.textContent = `Time: ${formatTime(state.elapsedSeconds)}. Ready for the next sector?`;
+      startBtn.textContent = "NEXT SECTOR";
+      overlay.classList.remove("hidden");
+    }
+  }
+
+  function draw() {
+    const size = canvas.width;
+    const cellSize = size / state.cols;
+
+    ctx.fillStyle = "#04070f";
+    ctx.fillRect(0, 0, size, size);
+
+    // Draw maze walls
+    ctx.strokeStyle = "#00f0ff";
+    ctx.lineWidth = Math.max(1.5, cellSize * 0.08);
+    ctx.shadowColor = "rgba(0, 240, 255, 0.5)";
+    ctx.shadowBlur = 6;
+
+    for (let y = 0; y < state.rows; y++) {
+      for (let x = 0; x < state.cols; x++) {
+        const cell = state.grid[y][x];
+        const px = x * cellSize;
+        const py = y * cellSize;
+
+        ctx.beginPath();
+        if (cell.walls.top) {
+          ctx.moveTo(px, py);
+          ctx.lineTo(px + cellSize, py);
+        }
+        if (cell.walls.right) {
+          ctx.moveTo(px + cellSize, py);
+          ctx.lineTo(px + cellSize, py + cellSize);
+        }
+        if (cell.walls.bottom) {
+          ctx.moveTo(px + cellSize, py + cellSize);
+          ctx.lineTo(px, py + cellSize);
+        }
+        if (cell.walls.left) {
+          ctx.moveTo(px, py + cellSize);
+          ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+    }
+
+    ctx.shadowBlur = 0;
+
+    // Draw exit portal
+    const exitUnlocked = state.collectedNodes === state.nodes.length;
+    const ex = (state.exit.x + 0.5) * cellSize;
+    const ey = (state.exit.y + 0.5) * cellSize;
+    ctx.fillStyle = exitUnlocked ? "#00ff9d" : "rgba(255, 42, 133, 0.35)";
+    ctx.beginPath();
+    ctx.arc(ex, ey, cellSize * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw data nodes
+    for (const node of state.nodes) {
+      if (node.collected) continue;
+      const nx = (node.x + 0.5) * cellSize;
+      const ny = (node.y + 0.5) * cellSize;
+      ctx.fillStyle = "#ff2a85";
+      ctx.fillRect(
+        nx - cellSize * 0.16,
+        ny - cellSize * 0.16,
+        cellSize * 0.32,
+        cellSize * 0.32
+      );
+    }
+
+    // Draw player
+    const px = (state.player.x + 0.5) * cellSize;
+    const py = (state.player.y + 0.5) * cellSize;
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(px, py, cellSize * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  window.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"].includes(key)) {
+      e.preventDefault();
+    }
+    if (key === "arrowup" || key === "w") tryMove(0, -1);
+    else if (key === "arrowdown" || key === "s") tryMove(0, 1);
+    else if (key === "arrowleft" || key === "a") tryMove(-1, 0);
+    else if (key === "arrowright" || key === "d") tryMove(1, 0);
+  });
+
+  startBtn.addEventListener("click", () => {
+    const nextLevel = startBtn.textContent === "NEXT SECTOR" ? state.level + 1 : 1;
+    startSector(nextLevel);
+  });
+
+  restartBtn.addEventListener("click", () => {
+    startSector(state.level);
+  });
+
+  // Initial render
+  state.grid = generateMaze(state.cols, state.rows);
+  state.exit = { x: state.cols - 1, y: state.rows - 1 };
+  draw();
+})();
