@@ -42,6 +42,7 @@
     bots: [],
     timedBarriers: [],
     lasers: [],
+    particles: [],
     collectedNodes: 0,
     score: 0,
     running: false,
@@ -49,6 +50,75 @@
     timerId: null,
     botTimerId: null,
   };
+
+  // Web Audio API cyber sound synthesizer (no external assets required)
+  let audioCtx = null;
+  function playSound(type) {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "collect") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(1040, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      } else if (type === "alert") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.linearRampToValueAtTime(140, now + 0.35);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      } else if (type === "win") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554, now + 0.1);
+        osc.frequency.setValueAtTime(659, now + 0.2);
+        osc.frequency.setValueAtTime(880, now + 0.3);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      } else if (type === "step") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(240, now);
+        gain.gain.setValueAtTime(0.03, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      }
+    } catch (_) {
+      // Ignore audio errors if blocked by browser autoplay policy
+    }
+  }
+
+  function spawnParticles(gridX, gridY, color, count) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 0.02 + Math.random() * 0.06;
+      state.particles.push({
+        x: gridX + 0.5,
+        y: gridY + 0.5,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 1,
+        color,
+      });
+    }
+  }
 
   function createCell(x, y) {
     return {
@@ -302,6 +372,8 @@
         stageEl.classList.remove("warning");
         stageEl.classList.add("alert");
         statusText.textContent = "INTRUSION DETECTED";
+        playSound("alert");
+        spawnParticles(state.player.x, state.player.y, "#ff2a00", 18);
         showView(alertView);
         return;
       }
@@ -467,6 +539,8 @@
 
     state.player.x = x + dx;
     state.player.y = y + dy;
+    playSound("step");
+    spawnParticles(x, y, "#00f0ff", 4);
 
     checkNodeCollection();
     checkBotDetection();
@@ -479,6 +553,8 @@
         node.collected = true;
         state.collectedNodes++;
         state.score += 100;
+        playSound("collect");
+        spawnParticles(node.x, node.y, "#c084fc", 14);
         updateHUD();
       }
     }
@@ -506,6 +582,7 @@
       const totalAllowed = state.level === 1 ? 90 : Math.max(45, 50 + state.level * 15);
       const completionTime = Math.max(0, totalAllowed - state.remainingSeconds);
       state.score += 250 * state.level;
+      playSound("win");
       updateHUD();
       statusText.textContent = "SECTOR CLEARED";
       winTitle.textContent = `SECTOR ${String(state.level).padStart(2, "0")} CLEARED`;
@@ -620,22 +697,32 @@
       ctx.strokeRect(ox, oy, oSize, oSize);
     }
 
-    // Purple highlight data nodes
+    // Purple highlight data nodes (pulsing digital collectables)
+    const nodePulse = 0.85 + Math.sin(performance.now() * 0.008) * 0.2;
     for (const node of state.nodes) {
       if (node.collected) continue;
       const nx = (node.x + 0.5) * cellSize;
       const ny = (node.y + 0.5) * cellSize;
+      const half = cellSize * 0.16 * nodePulse;
       ctx.fillStyle = "#c084fc";
       ctx.shadowColor = "#a855f7";
-      ctx.shadowBlur = 8;
-      ctx.fillRect(
-        nx - cellSize * 0.16,
-        ny - cellSize * 0.16,
-        cellSize * 0.32,
-        cellSize * 0.32
-      );
+      ctx.shadowBlur = 12;
+      ctx.fillRect(nx - half, ny - half, half * 2, half * 2);
       ctx.shadowBlur = 0;
     }
+
+    // Neon particles
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.arc(p.x * cellSize, p.y * cellSize, Math.max(1.5, cellSize * 0.06), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
 
     // Timed security barriers
     for (const barrier of state.timedBarriers) {
@@ -881,6 +968,14 @@
 
     for (const laser of state.lasers) {
       laser.angle += laser.speed;
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= 0.035;
+      if (p.life <= 0) state.particles.splice(i, 1);
     }
 
     draw();
