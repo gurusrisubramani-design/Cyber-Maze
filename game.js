@@ -10,6 +10,7 @@
   const menuView = document.getElementById("menu-view");
   const instructionsView = document.getElementById("instructions-view");
   const winView = document.getElementById("win-view");
+  const alertView = document.getElementById("alert-view");
   const winTitle = document.getElementById("win-title");
   const winSubtitle = document.getElementById("win-subtitle");
 
@@ -18,6 +19,8 @@
   const backMenuBtn = document.getElementById("back-menu-btn");
   const nextSectorBtn = document.getElementById("next-sector-btn");
   const winMenuBtn = document.getElementById("win-menu-btn");
+  const retrySectorBtn = document.getElementById("retry-sector-btn");
+  const alertMenuBtn = document.getElementById("alert-menu-btn");
   const menuBtn = document.getElementById("menu-btn");
   const restartBtn = document.getElementById("restart-btn");
   const levelChips = document.querySelectorAll(".level-chip");
@@ -34,10 +37,12 @@
     exit: { x: 0, y: 0 },
     nodes: [],
     obstacles: [],
+    bots: [],
     collectedNodes: 0,
     running: false,
     elapsedSeconds: 0,
     timerId: null,
+    botTimerId: null,
   };
 
   function createCell(x, y) {
@@ -199,6 +204,77 @@
     return obstacles;
   }
 
+  function placeBots(grid, cols, rows, obstacles, count) {
+    const bots = [];
+    const blocked = new Set(obstacles.map((o) => `${o.x},${o.y}`));
+    const minDistFromStart = 4;
+    let attempts = 0;
+
+    while (bots.length < count && attempts < 200) {
+      attempts++;
+      const x = Math.floor(Math.random() * cols);
+      const y = Math.floor(Math.random() * rows);
+      if (x + y < minDistFromStart) continue;
+      if (blocked.has(`${x},${y}`)) continue;
+      if (bots.some((b) => b.x === x && b.y === y)) continue;
+
+      bots.push({
+        x,
+        y,
+        renderX: x,
+        renderY: y,
+        lastX: x,
+        lastY: y,
+        range: 1.6,
+      });
+    }
+    return bots;
+  }
+
+  function moveBots() {
+    if (!state.running) return;
+    const dirs = [
+      { dx: 0, dy: -1 },
+      { dx: 1, dy: 0 },
+      { dx: 0, dy: 1 },
+      { dx: -1, dy: 0 },
+    ];
+
+    for (const bot of state.bots) {
+      const validMoves = dirs.filter((d) => !isBlocked(bot.x, bot.y, d.dx, d.dy));
+      if (validMoves.length === 0) continue;
+
+      // Prefer continuing forward rather than immediately reversing
+      const forwardMoves = validMoves.filter(
+        (d) => bot.x + d.dx !== bot.lastX || bot.y + d.dy !== bot.lastY
+      );
+      const pool = forwardMoves.length > 0 ? forwardMoves : validMoves;
+      const choice = pool[Math.floor(Math.random() * pool.length)];
+
+      bot.lastX = bot.x;
+      bot.lastY = bot.y;
+      bot.x += choice.dx;
+      bot.y += choice.dy;
+    }
+
+    checkBotDetection();
+  }
+
+  function checkBotDetection() {
+    if (!state.running) return;
+    for (const bot of state.bots) {
+      const dist = Math.hypot(state.player.x - bot.x, state.player.y - bot.y);
+      if (dist <= bot.range) {
+        state.running = false;
+        clearInterval(state.timerId);
+        clearInterval(state.botTimerId);
+        statusText.textContent = "DETECTED";
+        showView(alertView);
+        return;
+      }
+    }
+  }
+
   function startSector(level) {
     state.level = level;
     state.cols = Math.min(11 + level * 2, 25);
@@ -211,6 +287,8 @@
     state.nodes = placeDataNodes(state.cols, state.rows, nodeCount);
     const obstacleCount = Math.min(2 + level * 2, 12);
     state.obstacles = placeObstacles(state.grid, state.cols, state.rows, state.nodes, obstacleCount);
+    const botCount = Math.min(1 + level, 5);
+    state.bots = placeBots(state.grid, state.cols, state.rows, state.obstacles, botCount);
     state.collectedNodes = 0;
     state.elapsedSeconds = 0;
     state.running = true;
@@ -219,6 +297,8 @@
     statusText.textContent = "ACTIVE";
     updateHUD();
     startTimer();
+    if (state.botTimerId) clearInterval(state.botTimerId);
+    state.botTimerId = setInterval(moveBots, 550);
     draw();
   }
 
@@ -274,6 +354,7 @@
     state.player.y = y + dy;
 
     checkNodeCollection();
+    checkBotDetection();
     checkExit();
   }
 
@@ -292,6 +373,7 @@
     menuView.classList.add("hidden");
     instructionsView.classList.add("hidden");
     winView.classList.add("hidden");
+    alertView.classList.add("hidden");
     view.classList.remove("hidden");
   }
 
@@ -434,6 +516,36 @@
       ctx.shadowBlur = 0;
     }
 
+    // Enemy scanning bots (red/orange) with detection range
+    for (const bot of state.bots) {
+      const bx = (bot.renderX + 0.5) * cellSize;
+      const by = (bot.renderY + 0.5) * cellSize;
+
+      // Detection range aura
+      ctx.fillStyle = "rgba(255, 69, 0, 0.14)";
+      ctx.strokeStyle = "rgba(255, 107, 0, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(bx, by, bot.range * cellSize, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bot body
+      ctx.fillStyle = "#ff4500";
+      ctx.shadowColor = "#ff2a00";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(bx, by, cellSize * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Scanning eye
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.arc(bx, by, cellSize * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // Futuristic digital cyber agent avatar
     const px = (state.renderPos.x + 0.5) * cellSize;
     const py = (state.renderPos.y + 0.5) * cellSize;
@@ -522,6 +634,18 @@
     showView(menuView);
   });
 
+  retrySectorBtn.addEventListener("click", () => {
+    startSector(state.level);
+  });
+
+  alertMenuBtn.addEventListener("click", () => {
+    state.running = false;
+    clearInterval(state.timerId);
+    clearInterval(state.botTimerId);
+    statusText.textContent = "STANDBY";
+    showView(menuView);
+  });
+
   menuBtn.addEventListener("click", () => {
     state.running = false;
     clearInterval(state.timerId);
@@ -547,6 +671,12 @@
     const speed = 0.28;
     state.renderPos.x += (state.player.x - state.renderPos.x) * speed;
     state.renderPos.y += (state.player.y - state.renderPos.y) * speed;
+
+    for (const bot of state.bots) {
+      bot.renderX += (bot.x - bot.renderX) * 0.2;
+      bot.renderY += (bot.y - bot.renderY) * 0.2;
+    }
+
     draw();
     requestAnimationFrame(animate);
   }
