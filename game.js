@@ -47,6 +47,7 @@
     collectedNodes: 0,
     score: 0,
     sectorStartScore: 0,
+    wasInWarning: false,
     running: false,
     remainingSeconds: 60,
     timerId: null,
@@ -387,9 +388,16 @@
     if (inWarningZone) {
       stageEl.classList.add("warning");
       statusText.textContent = "WARNING: SCANNER NEAR";
+      state.wasInWarning = true;
     } else {
       stageEl.classList.remove("warning");
-      statusText.textContent = "STEALTH ACTIVE";
+      if (state.wasInWarning) {
+        state.wasInWarning = false;
+        statusText.textContent = "STEALTH RESTORED // CLEAR";
+        spawnParticles(state.player.x, state.player.y, "#00f0ff", 8);
+      } else {
+        statusText.textContent = "STEALTH ACTIVE";
+      }
     }
   }
 
@@ -463,6 +471,7 @@
 
     state.collectedNodes = 0;
     state.particles = [];
+    state.wasInWarning = false;
     state.sectorStartScore = state.score;
     state.remainingSeconds = isTutorial ? 90 : Math.max(45, 50 + level * 15);
     state.running = true;
