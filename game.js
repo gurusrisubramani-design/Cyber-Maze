@@ -33,6 +33,7 @@
     renderPos: { x: 0, y: 0 },
     exit: { x: 0, y: 0 },
     nodes: [],
+    obstacles: [],
     collectedNodes: 0,
     running: false,
     elapsedSeconds: 0,
@@ -74,6 +75,18 @@
         removeWalls(current, next);
         next.visited = true;
         stack.push(next);
+      }
+    }
+
+    // Add interconnected pathways (loops) while preserving dead ends
+    const extraConnections = Math.floor((cols * rows) * 0.08);
+    for (let i = 0; i < extraConnections; i++) {
+      const rx = Math.floor(Math.random() * (cols - 1));
+      const ry = Math.floor(Math.random() * (rows - 1));
+      if (Math.random() < 0.5) {
+        removeWalls(grid[ry][rx], grid[ry][rx + 1]);
+      } else {
+        removeWalls(grid[ry][rx], grid[ry + 1][rx]);
       }
     }
 
@@ -129,6 +142,63 @@
     return nodes;
   }
 
+  function isPathValid(grid, cols, rows, blockedSet, targets) {
+    const visited = new Set(["0,0"]);
+    const queue = [{ x: 0, y: 0 }];
+
+    while (queue.length > 0) {
+      const { x, y } = queue.shift();
+      const cell = grid[y][x];
+      const dirs = [
+        { dx: 0, dy: -1, wall: cell.walls.top },
+        { dx: 1, dy: 0, wall: cell.walls.right },
+        { dx: 0, dy: 1, wall: cell.walls.bottom },
+        { dx: -1, dy: 0, wall: cell.walls.left },
+      ];
+
+      for (const d of dirs) {
+        if (d.wall) continue;
+        const nx = x + d.dx;
+        const ny = y + d.dy;
+        if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+        const key = `${nx},${ny}`;
+        if (blockedSet.has(key) || visited.has(key)) continue;
+        visited.add(key);
+        queue.push({ x: nx, y: ny });
+      }
+    }
+
+    return targets.every((t) => visited.has(`${t.x},${t.y}`));
+  }
+
+  function placeObstacles(grid, cols, rows, nodes, count) {
+    const obstacles = [];
+    const blockedSet = new Set();
+    const reserved = new Set(["0,0", `${cols - 1},${rows - 1}`]);
+    nodes.forEach((n) => reserved.add(`${n.x},${n.y}`));
+
+    const targets = [...nodes, { x: cols - 1, y: rows - 1 }];
+    let attempts = 0;
+
+    while (obstacles.length < count && attempts < 200) {
+      attempts++;
+      const x = Math.floor(Math.random() * cols);
+      const y = Math.floor(Math.random() * rows);
+      const key = `${x},${y}`;
+
+      if (reserved.has(key) || blockedSet.has(key)) continue;
+
+      blockedSet.add(key);
+      if (isPathValid(grid, cols, rows, blockedSet, targets)) {
+        obstacles.push({ x, y });
+      } else {
+        blockedSet.delete(key);
+      }
+    }
+
+    return obstacles;
+  }
+
   function startSector(level) {
     state.level = level;
     state.cols = Math.min(11 + level * 2, 25);
@@ -139,6 +209,8 @@
     state.exit = { x: state.cols - 1, y: state.rows - 1 };
     const nodeCount = Math.min(3 + level, 10);
     state.nodes = placeDataNodes(state.cols, state.rows, nodeCount);
+    const obstacleCount = Math.min(2 + level * 2, 12);
+    state.obstacles = placeObstacles(state.grid, state.cols, state.rows, state.nodes, obstacleCount);
     state.collectedNodes = 0;
     state.elapsedSeconds = 0;
     state.running = true;
@@ -180,6 +252,9 @@
 
     // Enforce outer maze boundaries
     if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) return;
+
+    // Enforce firewall obstacle collision
+    if (state.obstacles.some((o) => o.x === nx && o.y === ny)) return;
 
     const cell = state.grid[y][x];
     // Enforce wall collision boundaries
@@ -314,9 +389,27 @@
     ctx.shadowColor = exitUnlocked ? "#00f0ff" : "#a855f7";
     ctx.shadowBlur = exitUnlocked ? 12 : 6;
     ctx.beginPath();
-    ctx.arc(ex, ey, cellSize * 0.28, 0, Math.PI * 2);
+    ctx.arc(ex, ey, cellSize * 0.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
+
+    ctx.fillStyle = exitUnlocked ? "#030816" : "#e2e8f0";
+    ctx.font = `bold ${Math.max(7, Math.floor(cellSize * 0.2))}px monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("EXIT", ex, ey);
+
+    // Firewall obstacles
+    for (const obs of state.obstacles) {
+      const ox = obs.x * cellSize + cellSize * 0.18;
+      const oy = obs.y * cellSize + cellSize * 0.18;
+      const oSize = cellSize * 0.64;
+      ctx.fillStyle = "rgba(255, 42, 133, 0.25)";
+      ctx.strokeStyle = "#ff2a85";
+      ctx.lineWidth = Math.max(1.5, cellSize * 0.05);
+      ctx.fillRect(ox, oy, oSize, oSize);
+      ctx.strokeRect(ox, oy, oSize, oSize);
+    }
 
     // Purple highlight data nodes
     for (const node of state.nodes) {
