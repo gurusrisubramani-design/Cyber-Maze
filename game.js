@@ -19,6 +19,7 @@
   const instructionsBtn = document.getElementById("instructions-btn");
   const backMenuBtn = document.getElementById("back-menu-btn");
   const nextSectorBtn = document.getElementById("next-sector-btn");
+  const winRestartBtn = document.getElementById("win-restart-btn");
   const winMenuBtn = document.getElementById("win-menu-btn");
   const retrySectorBtn = document.getElementById("retry-sector-btn");
   const alertMenuBtn = document.getElementById("alert-menu-btn");
@@ -45,6 +46,7 @@
     particles: [],
     collectedNodes: 0,
     score: 0,
+    sectorStartScore: 0,
     running: false,
     remainingSeconds: 60,
     timerId: null,
@@ -460,6 +462,8 @@
       : placeLasers(state.cols, state.rows, state.nodes, state.obstacles, Math.min(level, 4));
 
     state.collectedNodes = 0;
+    state.particles = [];
+    state.sectorStartScore = state.score;
     state.remainingSeconds = isTutorial ? 90 : Math.max(45, 50 + level * 15);
     state.running = true;
 
@@ -923,9 +927,13 @@
     showView(menuView);
   });
 
-  retrySectorBtn.addEventListener("click", () => {
+  function restartCurrentSector() {
+    state.score = state.sectorStartScore;
     startSector(state.level);
-  });
+  }
+
+  winRestartBtn.addEventListener("click", restartCurrentSector);
+  retrySectorBtn.addEventListener("click", restartCurrentSector);
 
   alertMenuBtn.addEventListener("click", () => {
     state.running = false;
@@ -942,9 +950,7 @@
     showView(menuView);
   });
 
-  restartBtn.addEventListener("click", () => {
-    startSector(state.level);
-  });
+  restartBtn.addEventListener("click", restartCurrentSector);
 
   function resizeCanvas() {
     const rect = canvas.parentElement.getBoundingClientRect();
