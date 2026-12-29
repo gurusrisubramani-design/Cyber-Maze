@@ -30,6 +30,7 @@
     rows: 13,
     grid: [],
     player: { x: 0, y: 0 },
+    renderPos: { x: 0, y: 0 },
     exit: { x: 0, y: 0 },
     nodes: [],
     collectedNodes: 0,
@@ -134,6 +135,7 @@
     state.rows = state.cols;
     state.grid = generateMaze(state.cols, state.rows);
     state.player = { x: 0, y: 0 };
+    state.renderPos = { x: 0, y: 0 };
     state.exit = { x: state.cols - 1, y: state.rows - 1 };
     const nodeCount = Math.min(3 + level, 10);
     state.nodes = placeDataNodes(state.cols, state.rows, nodeCount);
@@ -333,16 +335,50 @@
       ctx.shadowBlur = 0;
     }
 
-    // Player (neon blue core with cyan glow)
-    const px = (state.player.x + 0.5) * cellSize;
-    const py = (state.player.y + 0.5) * cellSize;
-    ctx.fillStyle = "#ffffff";
+    // Futuristic digital cyber agent avatar
+    const px = (state.renderPos.x + 0.5) * cellSize;
+    const py = (state.renderPos.y + 0.5) * cellSize;
+    const time = performance.now() * 0.004;
+
+    ctx.save();
+    ctx.translate(px, py);
+
+    // Rotating holographic targeting ring
+    ctx.save();
+    ctx.rotate(time);
+    ctx.strokeStyle = "#00f0ff";
+    ctx.lineWidth = Math.max(1.5, cellSize * 0.06);
+    ctx.setLineDash([cellSize * 0.18, cellSize * 0.12]);
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, cellSize * 0.32, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Inner neon diamond core
+    const r = cellSize * 0.2;
+    ctx.fillStyle = "#1b6ef3";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(1, cellSize * 0.04);
     ctx.shadowColor = "#1b6ef3";
     ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.arc(px, py, cellSize * 0.25, 0, Math.PI * 2);
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r, 0);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-r, 0);
+    ctx.closePath();
     ctx.fill();
-    ctx.shadowBlur = 0;
+    ctx.stroke();
+
+    // Glowing visor dot
+    ctx.fillStyle = "#00f0ff";
+    ctx.beginPath();
+    ctx.arc(0, 0, cellSize * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
   }
 
   window.addEventListener("keydown", (e) => {
@@ -408,11 +444,19 @@
     }
   }
 
+  function animate() {
+    const speed = 0.28;
+    state.renderPos.x += (state.player.x - state.renderPos.x) * speed;
+    state.renderPos.y += (state.player.y - state.renderPos.y) * speed;
+    draw();
+    requestAnimationFrame(animate);
+  }
+
   window.addEventListener("resize", resizeCanvas);
 
   // Initial render
   state.grid = generateMaze(state.cols, state.rows);
   state.exit = { x: state.cols - 1, y: state.rows - 1 };
   resizeCanvas();
-  draw();
+  requestAnimationFrame(animate);
 })();
