@@ -4,6 +4,7 @@
 
   const levelDisplay = document.getElementById("level-display");
   const nodesDisplay = document.getElementById("nodes-display");
+  const scoreDisplay = document.getElementById("score-display");
   const timeDisplay = document.getElementById("time-display");
   const statusText = document.getElementById("status-text");
   const overlay = document.getElementById("overlay");
@@ -40,6 +41,7 @@
     obstacles: [],
     bots: [],
     collectedNodes: 0,
+    score: 0,
     running: false,
     elapsedSeconds: 0,
     timerId: null,
@@ -337,6 +339,7 @@
   function updateHUD() {
     levelDisplay.textContent = String(state.level).padStart(2, "0");
     nodesDisplay.textContent = `${state.collectedNodes} / ${state.nodes.length}`;
+    scoreDisplay.textContent = String(state.score).padStart(4, "0");
     timeDisplay.textContent = formatTime(state.elapsedSeconds);
   }
 
@@ -380,6 +383,7 @@
       if (!node.collected && node.x === state.player.x && node.y === state.player.y) {
         node.collected = true;
         state.collectedNodes++;
+        state.score += 100;
         updateHUD();
       }
     }
@@ -403,9 +407,12 @@
     ) {
       state.running = false;
       clearInterval(state.timerId);
+      clearInterval(state.botTimerId);
+      state.score += 250 * state.level;
+      updateHUD();
       statusText.textContent = "SECTOR CLEARED";
       winTitle.textContent = `SECTOR ${String(state.level).padStart(2, "0")} CLEARED`;
-      winSubtitle.textContent = `Time: ${formatTime(state.elapsedSeconds)}. Ready for the next sector?`;
+      winSubtitle.textContent = `Time: ${formatTime(state.elapsedSeconds)} | Score: ${state.score}. Ready for the next sector?`;
       showView(winView);
     }
   }
@@ -647,6 +654,7 @@
   });
 
   playBtn.addEventListener("click", () => {
+    state.score = 0;
     startSector(selectedLevel);
   });
 
