@@ -207,14 +207,31 @@
     const size = canvas.width;
     const cellSize = size / state.cols;
 
-    ctx.fillStyle = "#04070f";
+    // Dark navy background
+    ctx.fillStyle = "#040a18";
     ctx.fillRect(0, 0, size, size);
 
-    // Draw maze walls
+    // Subtle digital grid & neon blue pathway tint
+    ctx.strokeStyle = "rgba(27, 110, 243, 0.18)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= state.cols; i++) {
+      const pos = i * cellSize;
+      ctx.beginPath();
+      ctx.moveTo(pos, 0);
+      ctx.lineTo(pos, size);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, pos);
+      ctx.lineTo(size, pos);
+      ctx.stroke();
+    }
+
+    // Glowing cyan maze walls
     ctx.strokeStyle = "#00f0ff";
     ctx.lineWidth = Math.max(1.5, cellSize * 0.08);
-    ctx.shadowColor = "rgba(0, 240, 255, 0.5)";
-    ctx.shadowBlur = 6;
+    ctx.shadowColor = "rgba(0, 240, 255, 0.65)";
+    ctx.shadowBlur = 8;
 
     for (let y = 0; y < state.rows; y++) {
       for (let x = 0; x < state.cols; x++) {
@@ -245,37 +262,43 @@
 
     ctx.shadowBlur = 0;
 
-    // Draw exit portal
+    // Exit portal (locked: purple, unlocked: glowing cyan)
     const exitUnlocked = state.collectedNodes === state.nodes.length;
     const ex = (state.exit.x + 0.5) * cellSize;
     const ey = (state.exit.y + 0.5) * cellSize;
-    ctx.fillStyle = exitUnlocked ? "#00ff9d" : "rgba(255, 42, 133, 0.35)";
+    ctx.fillStyle = exitUnlocked ? "#00f0ff" : "rgba(168, 85, 247, 0.45)";
+    ctx.shadowColor = exitUnlocked ? "#00f0ff" : "#a855f7";
+    ctx.shadowBlur = exitUnlocked ? 12 : 6;
     ctx.beginPath();
     ctx.arc(ex, ey, cellSize * 0.28, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
 
-    // Draw data nodes
+    // Purple highlight data nodes
     for (const node of state.nodes) {
       if (node.collected) continue;
       const nx = (node.x + 0.5) * cellSize;
       const ny = (node.y + 0.5) * cellSize;
-      ctx.fillStyle = "#ff2a85";
+      ctx.fillStyle = "#c084fc";
+      ctx.shadowColor = "#a855f7";
+      ctx.shadowBlur = 8;
       ctx.fillRect(
         nx - cellSize * 0.16,
         ny - cellSize * 0.16,
         cellSize * 0.32,
         cellSize * 0.32
       );
+      ctx.shadowBlur = 0;
     }
 
-    // Draw player
+    // Player (neon blue core with cyan glow)
     const px = (state.player.x + 0.5) * cellSize;
     const py = (state.player.y + 0.5) * cellSize;
     ctx.fillStyle = "#ffffff";
-    ctx.shadowColor = "#00f0ff";
-    ctx.shadowBlur = 10;
+    ctx.shadowColor = "#1b6ef3";
+    ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.arc(px, py, cellSize * 0.26, 0, Math.PI * 2);
+    ctx.arc(px, py, cellSize * 0.25, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
   }
