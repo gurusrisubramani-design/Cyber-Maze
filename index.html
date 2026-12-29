@@ -34,22 +34,59 @@
       <canvas id="maze-canvas" width="600" height="600"></canvas>
 
       <div id="overlay" class="overlay">
-        <div class="overlay-card">
-          <h2 id="overlay-title">BREACH THE GRID</h2>
-          <p id="overlay-subtitle">
-            Navigate the cybernetic labyrinth, collect all data nodes, and reach the exit portal.
+        <!-- Main Menu View -->
+        <div id="menu-view" class="overlay-card neon-card">
+          <div class="menu-badge">SECURITY BREACH PROTOCOL</div>
+          <h2 class="neon-title">CYBER MAZE</h2>
+          <p class="menu-desc">
+            Infiltrate the encrypted grid, harvest all purple data nodes, and unlock the cyan extraction portal before trace protocols lock you in.
           </p>
-          <div class="controls-hint">
-            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> to move</span>
+
+          <div class="level-select">
+            <span class="level-label">SELECT SECTOR</span>
+            <div class="level-options" id="level-options">
+              <button type="button" class="level-chip active" data-level="1">01 // EASY</button>
+              <button type="button" class="level-chip" data-level="2">02 // MED</button>
+              <button type="button" class="level-chip" data-level="3">03 // HARD</button>
+            </div>
           </div>
-          <button id="start-btn" class="cyber-btn">INITIALIZE</button>
+
+          <div class="menu-actions">
+            <button id="play-btn" class="cyber-btn cyber-btn--pulse">PLAY GAME</button>
+            <button id="instructions-btn" class="cyber-btn cyber-btn--secondary">INSTRUCTIONS</button>
+          </div>
+        </div>
+
+        <!-- Instructions View -->
+        <div id="instructions-view" class="overlay-card neon-card hidden">
+          <h2 class="neon-title">SYSTEM BRIEFING</h2>
+          <ul class="instructions-list">
+            <li>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> to navigate the grid.</li>
+            <li>Collect all <span class="highlight-purple">purple data nodes</span> to unlock the exit.</li>
+            <li>Reach the <span class="highlight-cyan">glowing cyan portal</span> to clear the sector.</li>
+            <li>Higher sectors increase maze density and node count.</li>
+          </ul>
+          <button id="back-menu-btn" class="cyber-btn">BACK TO MENU</button>
+        </div>
+
+        <!-- Sector Cleared View -->
+        <div id="win-view" class="overlay-card neon-card hidden">
+          <h2 id="win-title" class="neon-title">SECTOR CLEARED</h2>
+          <p id="win-subtitle" class="menu-desc"></p>
+          <div class="menu-actions">
+            <button id="next-sector-btn" class="cyber-btn cyber-btn--pulse">NEXT SECTOR</button>
+            <button id="win-menu-btn" class="cyber-btn cyber-btn--secondary">MAIN MENU</button>
+          </div>
         </div>
       </div>
     </main>
 
     <footer class="footer">
       <span>STATUS: <strong id="status-text">STANDBY</strong></span>
-      <button id="restart-btn" class="cyber-btn cyber-btn--small">RESET SECTOR</button>
+      <div class="footer-actions">
+        <button id="menu-btn" class="cyber-btn cyber-btn--small">MENU</button>
+        <button id="restart-btn" class="cyber-btn cyber-btn--small">RESET SECTOR</button>
+      </div>
     </footer>
   </div>
 

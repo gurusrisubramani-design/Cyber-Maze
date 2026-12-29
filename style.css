@@ -149,7 +149,8 @@ body {
 }
 
 .overlay-card {
-  max-width: 400px;
+  max-width: 430px;
+  width: 100%;
   text-align: center;
   border: 1px solid var(--cyan-glow);
   background: linear-gradient(160deg, rgba(8, 18, 41, 0.96), rgba(18, 12, 42, 0.95));
@@ -158,26 +159,174 @@ body {
   box-shadow:
     0 0 28px rgba(0, 240, 255, 0.22),
     0 0 20px rgba(168, 85, 247, 0.18);
+  position: relative;
+  overflow: hidden;
 }
 
-.overlay-card h2 {
-  color: var(--cyan-glow);
-  margin-bottom: 10px;
+.overlay-card.hidden {
+  display: none;
+}
+
+.neon-card::before {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(
+    transparent,
+    rgba(0, 240, 255, 0.06),
+    transparent
+  );
+  transform: rotate(25deg);
+  animation: neonSweep 5s linear infinite;
+  pointer-events: none;
+}
+
+.menu-badge {
+  display: inline-block;
+  font-size: 0.7rem;
   letter-spacing: 2px;
-  text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+  color: var(--purple-bright);
+  border: 1px solid rgba(168, 85, 247, 0.5);
+  background: rgba(168, 85, 247, 0.1);
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 10px;
 }
 
-.overlay-card p {
+.neon-title {
+  color: var(--cyan-glow);
+  font-size: 1.6rem;
+  margin-bottom: 10px;
+  letter-spacing: 3px;
+  animation: neonPulse 2.4s ease-in-out infinite alternate;
+}
+
+.menu-desc {
   color: var(--text-main);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   line-height: 1.5;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
-.controls-hint {
-  font-size: 0.8rem;
+.level-select {
+  margin-bottom: 20px;
+}
+
+.level-label {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 1.5px;
   color: var(--text-muted);
-  margin-bottom: 18px;
+  margin-bottom: 8px;
+}
+
+.level-options {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.level-chip {
+  background: rgba(3, 8, 22, 0.85);
+  color: var(--text-muted);
+  border: 1px solid rgba(27, 110, 243, 0.45);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.level-chip:hover {
+  border-color: var(--cyan-glow);
+  color: var(--cyan-glow);
+}
+
+.level-chip.active {
+  background: rgba(0, 240, 255, 0.15);
+  border-color: var(--cyan-glow);
+  color: var(--cyan-glow);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.instructions-list {
+  text-align: left;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  margin-bottom: 20px;
+  color: var(--text-main);
+}
+
+.highlight-purple {
+  color: var(--purple-bright);
+  font-weight: bold;
+}
+
+.highlight-cyan {
+  color: var(--cyan-glow);
+  font-weight: bold;
+}
+
+.cyber-btn--pulse {
+  animation: btnGlow 2s ease-in-out infinite alternate;
+}
+
+.cyber-btn--secondary {
+  border-color: var(--purple-highlight);
+  color: var(--purple-bright);
+  background: rgba(168, 85, 247, 0.12);
+}
+
+.cyber-btn--secondary:hover {
+  background: var(--purple-highlight);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.65);
+}
+
+.footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@keyframes neonPulse {
+  from {
+    text-shadow: 0 0 8px rgba(0, 240, 255, 0.5), 0 0 18px rgba(27, 110, 243, 0.35);
+  }
+  to {
+    text-shadow: 0 0 14px rgba(0, 240, 255, 0.9), 0 0 28px rgba(168, 85, 247, 0.55);
+  }
+}
+
+@keyframes btnGlow {
+  from {
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.25);
+  }
+  to {
+    box-shadow: 0 0 22px rgba(0, 240, 255, 0.65);
+  }
+}
+
+@keyframes neonSweep {
+  0% {
+    transform: translateY(-60%) rotate(25deg);
+  }
+  100% {
+    transform: translateY(60%) rotate(25deg);
+  }
 }
 
 kbd {

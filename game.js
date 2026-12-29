@@ -7,10 +7,22 @@
   const timeDisplay = document.getElementById("time-display");
   const statusText = document.getElementById("status-text");
   const overlay = document.getElementById("overlay");
-  const overlayTitle = document.getElementById("overlay-title");
-  const overlaySubtitle = document.getElementById("overlay-subtitle");
-  const startBtn = document.getElementById("start-btn");
+  const menuView = document.getElementById("menu-view");
+  const instructionsView = document.getElementById("instructions-view");
+  const winView = document.getElementById("win-view");
+  const winTitle = document.getElementById("win-title");
+  const winSubtitle = document.getElementById("win-subtitle");
+
+  const playBtn = document.getElementById("play-btn");
+  const instructionsBtn = document.getElementById("instructions-btn");
+  const backMenuBtn = document.getElementById("back-menu-btn");
+  const nextSectorBtn = document.getElementById("next-sector-btn");
+  const winMenuBtn = document.getElementById("win-menu-btn");
+  const menuBtn = document.getElementById("menu-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const levelChips = document.querySelectorAll(".level-chip");
+
+  let selectedLevel = 1;
 
   const state = {
     level: 1,
@@ -186,6 +198,14 @@
     }
   }
 
+  function showView(view) {
+    overlay.classList.remove("hidden");
+    menuView.classList.add("hidden");
+    instructionsView.classList.add("hidden");
+    winView.classList.add("hidden");
+    view.classList.remove("hidden");
+  }
+
   function checkExit() {
     const allCollected = state.collectedNodes === state.nodes.length;
     if (
@@ -196,10 +216,9 @@
       state.running = false;
       clearInterval(state.timerId);
       statusText.textContent = "SECTOR CLEARED";
-      overlayTitle.textContent = `SECTOR ${String(state.level).padStart(2, "0")} CLEARED`;
-      overlaySubtitle.textContent = `Time: ${formatTime(state.elapsedSeconds)}. Ready for the next sector?`;
-      startBtn.textContent = "NEXT SECTOR";
-      overlay.classList.remove("hidden");
+      winTitle.textContent = `SECTOR ${String(state.level).padStart(2, "0")} CLEARED`;
+      winSubtitle.textContent = `Time: ${formatTime(state.elapsedSeconds)}. Ready for the next sector?`;
+      showView(winView);
     }
   }
 
@@ -314,9 +333,42 @@
     else if (key === "arrowright" || key === "d") tryMove(1, 0);
   });
 
-  startBtn.addEventListener("click", () => {
-    const nextLevel = startBtn.textContent === "NEXT SECTOR" ? state.level + 1 : 1;
-    startSector(nextLevel);
+  levelChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      levelChips.forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      selectedLevel = Number(chip.dataset.level);
+    });
+  });
+
+  playBtn.addEventListener("click", () => {
+    startSector(selectedLevel);
+  });
+
+  instructionsBtn.addEventListener("click", () => {
+    showView(instructionsView);
+  });
+
+  backMenuBtn.addEventListener("click", () => {
+    showView(menuView);
+  });
+
+  nextSectorBtn.addEventListener("click", () => {
+    startSector(state.level + 1);
+  });
+
+  winMenuBtn.addEventListener("click", () => {
+    state.running = false;
+    clearInterval(state.timerId);
+    statusText.textContent = "STANDBY";
+    showView(menuView);
+  });
+
+  menuBtn.addEventListener("click", () => {
+    state.running = false;
+    clearInterval(state.timerId);
+    statusText.textContent = "STANDBY";
+    showView(menuView);
   });
 
   restartBtn.addEventListener("click", () => {
