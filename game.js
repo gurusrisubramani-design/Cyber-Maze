@@ -243,32 +243,38 @@
     timeDisplay.textContent = formatTime(state.elapsedSeconds);
   }
 
+  function isBlocked(x, y, dx, dy) {
+    const nx = x + dx;
+    const ny = y + dy;
+
+    if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) return true;
+    if (state.obstacles.some((o) => o.x === nx && o.y === ny)) return true;
+
+    const cell = state.grid[y][x];
+    if (dx === 1 && cell.walls.right) return true;
+    if (dx === -1 && cell.walls.left) return true;
+    if (dy === 1 && cell.walls.bottom) return true;
+    if (dy === -1 && cell.walls.top) return true;
+
+    return false;
+  }
+
   function tryMove(dx, dy) {
     if (!state.running) return;
 
     const { x, y } = state.player;
-    const nx = x + dx;
-    const ny = y + dy;
+    if (isBlocked(x, y, dx, dy)) {
+      // Subtle tactile bump against blocked wall/boundary
+      state.renderPos.x = x + dx * 0.12;
+      state.renderPos.y = y + dy * 0.12;
+      return;
+    }
 
-    // Enforce outer maze boundaries
-    if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) return;
-
-    // Enforce firewall obstacle collision
-    if (state.obstacles.some((o) => o.x === nx && o.y === ny)) return;
-
-    const cell = state.grid[y][x];
-    // Enforce wall collision boundaries
-    if (dx === 1 && cell.walls.right) return;
-    if (dx === -1 && cell.walls.left) return;
-    if (dy === 1 && cell.walls.bottom) return;
-    if (dy === -1 && cell.walls.top) return;
-
-    state.player.x = nx;
-    state.player.y = ny;
+    state.player.x = x + dx;
+    state.player.y = y + dy;
 
     checkNodeCollection();
     checkExit();
-    draw();
   }
 
   function checkNodeCollection() {
